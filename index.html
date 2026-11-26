@@ -70,13 +70,17 @@
     <div v-else>
     <h2 class="mb-3">Your Cart</h2>
     <ul class="list-group mb-3">
+      <!-- one row per lesson, with quantity and subtotal -->
       <li class="list-group-item d-flex justify-content-between align-items-center"
-          v-for="(item, index) in cartItems" :key="index">
+          v-for="item in cartItems" :key="item.lesson.id">
         <span>
-          <i :class="item.icon" class="me-2"></i>
-          {{ item.subject }} - {{ item.location }} (£{{ item.price }})
+          <i :class="item.lesson.icon" class="me-2"></i>
+          {{ item.lesson.subject }} - {{ item.lesson.location }} (£{{ item.lesson.price }}) x{{ item.quantity }}
         </span>
-        <button class="btn btn-danger btn-sm" @click="removeFromCart(index)">Remove</button>
+        <span>
+          <span class="me-3">£{{ item.lesson.price * item.quantity }}</span>
+          <button class="btn btn-danger btn-sm" @click="removeFromCart(item.lesson.id)">Remove one</button>
+        </span>
       </li>
     </ul>
     <p class="fw-bold">Total: £{{ cartTotal }}</p>
@@ -94,7 +98,8 @@
             <label class="form-label">Phone</label>
             <input type="text" class="form-control" v-model="phone"
                 :class="{ 'is-invalid': phone && !isPhoneValid }">
-            <div class="invalid-feedback">Phone must contain numbers only.</div>
+            <!-- clearer message -->
+            <div class="invalid-feedback">Phone must be 10 digits starting with 0 (e.g. 0712345678).</div>
         </div>
      </div>
      <button class="btn btn-success" @click="checkout" :disabled="!(isNameValid && isPhoneValid)">

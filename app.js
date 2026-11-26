@@ -37,17 +37,32 @@ const app = Vue.createApp({
             });
             return sorted;
         },
+        // groups duplicate lessons into one entry with a quantity
         cartItems() {
-            return this.cart.map(id => this.lessons.find(lesson => lesson.id === id));
+            const grouped = [];
+            this.cart.forEach(id => {
+                const existing = grouped.find(item => item.lesson.id === id);
+                if (existing) {
+                    existing.quantity++;
+                } else {
+                    grouped.push({
+                        lesson: this.lessons.find(lesson => lesson.id === id),
+                        quantity: 1
+                    });
+                }
+            });
+            return grouped;
         },
+        // price x quantity for each group
         cartTotal() {
-            return this.cartItems.reduce((total, lesson) => total + lesson.price, 0);
+            return this.cartItems.reduce((total, item) => total + item.lesson.price * item.quantity, 0);
         },
         isNameValid() {
             return /^[A-Za-z\s]+$/.test(this.name);
         },
+        // exactly 11 digits, starting with 0
         isPhoneValid() {
-            return /^[0-9]+$/.test(this.phone);
+            return /^0\d{9}$/.test(this.phone);
         }
     },
     methods: {
@@ -57,11 +72,13 @@ const app = Vue.createApp({
                 this.cart.push(lesson.id);
             }
         },
-        removeFromCart(index) {
-            const id = this.cart[index];
-            const lesson = this.lessons.find(l => l.id === id);
-            lesson.spaces++;
-            this.cart.splice(index, 1);
+        // takes the lesson ID and removes one space of that lesson
+        removeFromCart(lessonId) {
+            const index = this.cart.indexOf(lessonId);
+            if (index !== -1) {
+                this.cart.splice(index, 1);
+                this.lessons.find(l => l.id === lessonId).spaces++;
+            }
             if (this.cart.length === 0) {
                 this.showCart = false;
             }
