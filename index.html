@@ -21,14 +21,18 @@
 
     <!-- LESSONS PAGE -->
     <div v-if="!showCart">
-    <div class="row mb-3">
+      <!-- loading and error messages -->
+      <div v-if="loading" class="alert alert-info">Loading lessons... the server may take up to a minute to wake up.</div>
+      <div v-if="error" class="alert alert-danger">{{ error }}</div>
+
+      <div class="row mb-3">
         <div class="col-md-4">
             <label class="form-label">Sort by</label>
             <select class="form-select" v-model="sortBy">
-                <option value="subject">Subject</option>
+                <option value="topic">Subject</option>
                 <option value="location">Location</option>
                 <option value="price">Price</option>
-                <option value="spaces">Spaces</option>
+                <option value="space">Spaces</option>
             </select>
         </div>
         <div class="col-md-4">
@@ -38,76 +42,77 @@
                 <option value="desc">Descending</option>
             </select>
         </div>
-    </div>
+      </div>
 
-    <div class="row">
-      <div class="col-md-4 mb-3" v-for="lesson in sortedLessons" :key="lesson.id">
-        <div class="card h-100">
-          <div class="card-body">
-            <i :class="lesson.icon" class="fa-2x mb-2"></i>
-            <h5 class="card-title">{{ lesson.subject }}</h5>
-            <p class="card-text mb-1">Location: {{ lesson.location }}</p>
-            <p class="card-text mb-1">Price: £{{ lesson.price }}</p>
-            <p class="card-text">Spaces: {{ lesson.spaces }}</p>
-            <button class="btn btn-primary" @click="addToCart(lesson)" :disabled="lesson.spaces === 0">
-                Add to Cart
-            </button>
+      <div class="row">
+        <div class="col-md-4 mb-3" v-for="lesson in sortedLessons" :key="lesson._id">
+          <div class="card h-100">
+            <!-- image served by the back-end -->
+            <img :src="serverUrl + '/images/' + lesson.image" :alt="lesson.topic"
+                 class="card-img-top" style="height: 180px; object-fit: cover;">
+            <div class="card-body">
+              <i :class="lesson.icon" class="fa-2x mb-2"></i>
+              <h5 class="card-title">{{ lesson.topic }}</h5>
+              <p class="card-text mb-1">Location: {{ lesson.location }}</p>
+              <p class="card-text mb-1">Price: £{{ lesson.price }}</p>
+              <p class="card-text">Spaces: {{ lesson.space }}</p>
+              <button class="btn btn-primary" @click="addToCart(lesson)" :disabled="lesson.space === 0">
+                  Add to Cart
+              </button>
+            </div>
           </div>
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- CART PAGE -->
-  <div v-else>
-    <!--Confirmation message after checkout-->
-    <div v-if="orderSubmitted">
-        <div class="alert alert-success">Your order has been submitted. Thank you!</div>
-        <button class="btn btn-primary" @click="backToLessons">Back to Lessons</button>
-    </div>
-
-    <!--Cart contents-->
+    <!-- CART PAGE -->
     <div v-else>
-    <h2 class="mb-3">Your Cart</h2>
-    <ul class="list-group mb-3">
-      <!-- one row per lesson, with quantity and subtotal -->
-      <li class="list-group-item d-flex justify-content-between align-items-center"
-          v-for="item in cartItems" :key="item.lesson.id">
-        <span>
-          <i :class="item.lesson.icon" class="me-2"></i>
-          {{ item.lesson.subject }} - {{ item.lesson.location }} (£{{ item.lesson.price }}) x{{ item.quantity }}
-        </span>
-        <span>
-          <span class="me-3">£{{ item.lesson.price * item.quantity }}</span>
-          <button class="btn btn-danger btn-sm" @click="removeFromCart(item.lesson.id)">Remove one</button>
-        </span>
-      </li>
-    </ul>
-    <p class="fw-bold">Total: £{{ cartTotal }}</p>
+      <!-- Confirmation message after checkout -->
+      <div v-if="orderSubmitted">
+          <div class="alert alert-success">Your order has been submitted. Thank you!</div>
+          <button class="btn btn-primary" @click="backToLessons">Back to Lessons</button>
+      </div>
 
-    <!-- Checkout form -->
-     <h4 class="mt-4">Checkout</h4>
-     <div class="row mb-3">
-        <div class="col-md-4">
-            <label class="form-label">Name</label>
-            <input type="text" class="form-control" v-model="name"
-                :class="{ 'is-invalid': name && !isNameValid }">
-            <div class="invalid-feedback">Name must contain letters only.</div>
+      <!-- Cart contents -->
+      <div v-else>
+        <h2 class="mb-3">Your Cart</h2>
+        <ul class="list-group mb-3">
+          <li class="list-group-item d-flex justify-content-between align-items-center"
+              v-for="item in cartItems" :key="item.lesson._id">
+            <span>
+              <i :class="item.lesson.icon" class="me-2"></i>
+              {{ item.lesson.topic }} - {{ item.lesson.location }} (£{{ item.lesson.price }}) x{{ item.quantity }}
+            </span>
+            <span>
+              <span class="me-3">£{{ item.lesson.price * item.quantity }}</span>
+              <button class="btn btn-danger btn-sm" @click="removeFromCart(item.lesson._id)">Remove one</button>
+            </span>
+          </li>
+        </ul>
+        <p class="fw-bold">Total: £{{ cartTotal }}</p>
+
+        <!-- Checkout form -->
+        <h4 class="mt-4">Checkout</h4>
+        <div class="row mb-3">
+          <div class="col-md-4">
+              <label class="form-label">Name</label>
+              <input type="text" class="form-control" v-model="name"
+                  :class="{ 'is-invalid': name && !isNameValid }">
+              <div class="invalid-feedback">Name must contain letters only.</div>
+          </div>
+          <div class="col-md-4">
+              <label class="form-label">Phone</label>
+              <input type="text" class="form-control" v-model="phone"
+                  :class="{ 'is-invalid': phone && !isPhoneValid }">
+              <div class="invalid-feedback">Phone must be 10 digits starting with 0 (e.g. 0712345678).</div>
+          </div>
         </div>
-        <div class="col-md-4">
-            <label class="form-label">Phone</label>
-            <input type="text" class="form-control" v-model="phone"
-                :class="{ 'is-invalid': phone && !isPhoneValid }">
-            <!-- clearer message -->
-            <div class="invalid-feedback">Phone must be 10 digits starting with 0 (e.g. 0712345678).</div>
-        </div>
-     </div>
-     <button class="btn btn-success" @click="checkout" :disabled="!(isNameValid && isPhoneValid)">
-        Checkout
-     </button>
-     </div>
+        <button class="btn btn-success" @click="checkout" :disabled="!(isNameValid && isPhoneValid)">
+            Checkout
+        </button>
+      </div>
     </div>
-</div>
+  </div>
 
   <script src="app.js"></script>
 </body>
