@@ -25,6 +25,16 @@
       <div v-if="loading" class="alert alert-info">Loading lessons... the server may take up to a minute to wake up.</div>
       <div v-if="error" class="alert alert-danger">{{ error }}</div>
 
+      <!-- search box (results come from the back-end /search route) -->
+      <div class="row mb-3">
+        <div class="col-md-8">
+            <label class="form-label">Search</label>
+            <input type="text" class="form-control" v-model="searchText"
+                   placeholder="Search by subject, location, price or spaces">
+            <div v-if="searchError" class="text-danger mt-1">{{ searchError }}</div>
+        </div>
+      </div>
+
       <div class="row mb-3">
         <div class="col-md-4">
             <label class="form-label">Sort by</label>
@@ -42,6 +52,11 @@
                 <option value="desc">Descending</option>
             </select>
         </div>
+      </div>
+
+      <!-- shown when a search finds nothing -->
+      <div v-if="!loading && !error && sortedLessons.length === 0" class="alert alert-warning">
+        No lessons match your search.
       </div>
 
       <div class="row">
@@ -108,7 +123,7 @@
           </div>
         </div>
 
-        <!-- error message and updated checkout button -->
+        <!-- error message and checkout button -->
         <div v-if="orderError" class="alert alert-danger">{{ orderError }}</div>
         <button class="btn btn-success" @click="checkout"
                 :disabled="!(isNameValid && isPhoneValid) || submitting">

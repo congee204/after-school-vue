@@ -12,17 +12,31 @@ const app = Vue.createApp({
           orderSubmitted: false,
           loading: true,
           error: '',
-          submitting: false,   
-          orderError: '',      
+          submitting: false,
+          orderError: '',
+          searchText: '',      // NEW: what the user typed
+          searchIds: null,     // NEW: ids of matching lessons (null = no search active)
+          searchError: '',     // NEW
           lessons: []
         };
     },
     created() {
         this.fetchLessons();
     },
+    // runs every time searchText changes
+    watch: {
+        searchText() {
+            this.searchLessons();
+        }
+    },
     computed: {
         sortedLessons() {
-            const sorted = [...this.lessons];
+            // CHANGED: start from the matching lessons when a search is active
+            let list = this.lessons;
+            if (this.searchIds !== null) {
+                list = list.filter(lesson => this.searchIds.includes(lesson._id));
+            }
+            const sorted = [...list];
             sorted.sort((a, b) => {
                 let result;
                 if (typeof a[this.sortBy] === 'string') {
@@ -77,6 +91,33 @@ const app = Vue.createApp({
                     this.loading = false;
                 });
         },
+        // ask the back-end which lessons match the search text
+        searchLessons() {
+            const text = this.searchText.trim();
+            if (text === '') {
+                this.searchIds = null;
+                this.searchError = '';
+                return;
+            }
+            fetch(this.serverUrl + '/search?q=' + encodeURIComponent(text))
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Search failed');
+                    }
+                    return response.json();
+                })
+                .then(results => {
+                    // ignore out-of-date responses if the user kept typing
+                    if (text !== this.searchText.trim()) {
+                        return;
+                    }
+                    this.searchIds = results.map(lesson => lesson._id);
+                    this.searchError = '';
+                })
+                .catch(() => {
+                    this.searchError = 'Search is unavailable right now.';
+                });
+        },
         addToCart(lesson) {
             if (lesson.space > 0) {
                 lesson.space--;
@@ -93,7 +134,7 @@ const app = Vue.createApp({
                 this.showCart = false;
             }
         },
-        // replaces the old checkout(): POST the order, then PUT the new spaces
+        // POST the order, then PUT the new spaces
         checkout() {
             if (!(this.isNameValid && this.isPhoneValid) || this.submitting) {
                 return;
