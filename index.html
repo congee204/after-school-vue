@@ -107,8 +107,12 @@
               <div class="invalid-feedback">Phone must be 10 digits starting with 0 (e.g. 0712345678).</div>
           </div>
         </div>
-        <button class="btn btn-success" @click="checkout" :disabled="!(isNameValid && isPhoneValid)">
-            Checkout
+
+        <!-- error message and updated checkout button -->
+        <div v-if="orderError" class="alert alert-danger">{{ orderError }}</div>
+        <button class="btn btn-success" @click="checkout"
+                :disabled="!(isNameValid && isPhoneValid) || submitting">
+            {{ submitting ? 'Submitting...' : 'Checkout' }}
         </button>
       </div>
     </div>

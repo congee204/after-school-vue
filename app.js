@@ -2,20 +2,22 @@ const app = Vue.createApp({
     data() {
         return {
           sitename: 'After School Classes',
-          serverUrl: 'https://m00986297-after-school.onrender.com',   
-          sortBy: 'topic',                                             
+          serverUrl: 'https://m00986297-after-school.onrender.com',
+          sortBy: 'topic',
           sortOrder: 'asc',
           showCart: false,
           cart: [],
           name: '',
-          phone:'',
+          phone: '',
           orderSubmitted: false,
-          loading: true,                                               
-          error: '',                                                   
-          lessons: []                                                  
+          loading: true,
+          error: '',
+          submitting: false,   
+          orderError: '',      
+          lessons: []
         };
     },
-    created() {                                                        
+    created() {
         this.fetchLessons();
     },
     computed: {
@@ -35,12 +37,12 @@ const app = Vue.createApp({
         cartItems() {
             const grouped = [];
             this.cart.forEach(id => {
-                const existing = grouped.find(item => item.lesson._id === id);   
+                const existing = grouped.find(item => item.lesson._id === id);
                 if (existing) {
                     existing.quantity++;
                 } else {
                     grouped.push({
-                        lesson: this.lessons.find(lesson => lesson._id === id),  
+                        lesson: this.lessons.find(lesson => lesson._id === id),
                         quantity: 1
                     });
                 }
@@ -54,11 +56,11 @@ const app = Vue.createApp({
             return /^[A-Za-z\s]+$/.test(this.name);
         },
         isPhoneValid() {
-            return /^0\d{9}$/.test(this.phone);   
+            return /^0\d{9}$/.test(this.phone);
         }
     },
     methods: {
-        fetchLessons() {                                                
+        fetchLessons() {
             fetch(this.serverUrl + '/lessons')
                 .then(response => {
                     if (!response.ok) {
@@ -76,28 +78,79 @@ const app = Vue.createApp({
                 });
         },
         addToCart(lesson) {
-            if (lesson.space > 0) {                                     
+            if (lesson.space > 0) {
                 lesson.space--;
-                this.cart.push(lesson._id);                             
+                this.cart.push(lesson._id);
             }
         },
         removeFromCart(lessonId) {
             const index = this.cart.indexOf(lessonId);
             if (index !== -1) {
                 this.cart.splice(index, 1);
-                this.lessons.find(l => l._id === lessonId).space++;     
+                this.lessons.find(l => l._id === lessonId).space++;
             }
             if (this.cart.length === 0) {
                 this.showCart = false;
             }
         },
+        // replaces the old checkout(): POST the order, then PUT the new spaces
         checkout() {
-            if (this.isNameValid && this.isPhoneValid) {
+            if (!(this.isNameValid && this.isPhoneValid) || this.submitting) {
+                return;
+            }
+            this.submitting = true;
+            this.orderError = '';
+
+            // what is being bought: lesson id and number of spaces
+            const items = this.cartItems.map(item => ({
+                lessonID: item.lesson._id,
+                spaces: item.quantity
+            }));
+            // the remaining spaces for each lesson, to send to the PUT route
+            const updates = this.cartItems.map(item => ({
+                id: item.lesson._id,
+                space: item.lesson.space
+            }));
+
+            // 1) POST: save the order
+            fetch(this.serverUrl + '/orders', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: this.name, phone: this.phone, items: items })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Order failed');
+                }
+                return response.json();
+            })
+            // 2) PUT: update the spaces of each lesson in the order
+            .then(() => {
+                return Promise.all(updates.map(update =>
+                    fetch(this.serverUrl + '/lessons/' + update.id, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ space: update.space })
+                    }).then(response => {
+                        if (!response.ok) {
+                            throw new Error('Update failed');
+                        }
+                    })
+                ));
+            })
+            // 3) show the confirmation and reset the cart
+            .then(() => {
                 this.orderSubmitted = true;
                 this.cart = [];
                 this.name = '';
                 this.phone = '';
-            }
+            })
+            .catch(() => {
+                this.orderError = 'Could not submit your order. Please try again.';
+            })
+            .finally(() => {
+                this.submitting = false;
+            });
         },
         backToLessons() {
             this.orderSubmitted = false;
